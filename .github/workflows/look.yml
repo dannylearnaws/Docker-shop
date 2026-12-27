@@ -1,4 +1,4 @@
-name: Look around
+name: Try the capstones
 
 on:
   workflow_dispatch:
@@ -12,28 +12,49 @@ permissions:
   id-token: write
 
 jobs:
-  look:
+  try:
     runs-on: ubuntu-latest
     environment: aws
     steps:
       - name: Keep the account number out of the logs
         run: echo "::add-mask::$(jq -r .inputs.account "$GITHUB_EVENT_PATH")"
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
       - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::${{ inputs.account }}:role/docker-shop-github
           aws-region: eu-north-1
-      - name: Service
-        run: aws ecs describe-services --cluster docker-shop --services api --query 'services[0].{wanted:desiredCount,running:runningCount,events:events[0:6].message}' --output yaml
-      - name: Report
+      - name: Find the addresses
         run: |
-          for i in 1 2; do
-            aws lambda invoke --function-name docker-shop-report --log-type Tail --query LogResult --output text answer.json | base64 -d | grep -E "Good|REPORT"
-            cat answer.json; echo
-          done
+          aws cloudfront list-distributions --query "DistributionList.Items[?starts_with(Comment,'docker-shop-caps-')].[Comment,DomainName]" --output text \
+            | sed 's/docker-shop-caps-//' | while read -r n d; do echo "${n^^}=https://$d" >> "$GITHUB_ENV"; done
+      - name: Clinic
+        run: |
+          curl -s -c jar -H 'Content-Type: application/json' -d '{"name":"Maya","role":"patient"}' $CLINIC/api/login; echo
+          slot=$(for d in 0 1 2 3; do curl -s "$CLINIC/api/doctors/1/free?day=$(date -u -d "+$d day" +%F)" | jq -r '.[0] // empty'; done | head -1)
+          for i in 1 2; do curl -s -b jar -o answer -w "booking $slot: %{http_code}\n" -H 'Content-Type: application/json' -d "{\"doctorId\":1,\"start\":\"$slot\"}" $CLINIC/api/appointments; done
+          sleep 25; curl -s -b jar $CLINIC/api/appointments; echo
+      - name: Documents
+        run: |
+          printf 'The quick brown fox likes the quiet forest. The forest likes the fox.' > story.txt
+          curl -s -H 'Content-Type: application/json' -d "{\"name\":\"story.txt\",\"size\":$(wc -c < story.txt)}" $DOCUMENTS/api/documents > new.json
+          curl -s -o /dev/null -w 'upload straight to S3: %{http_code}\n' -X PUT -H 'Content-Type: text/plain' --data-binary @story.txt "$(jq -r .uploadUrl new.json)"
+          curl -s -o /dev/null -w 'uploaded: %{http_code}\n' -X POST $DOCUMENTS/api/documents/$(jq -r .id new.json)/uploaded
+          sleep 12; curl -s $DOCUMENTS/api/documents | jq -c '.[0]'
+      - name: Delivery
+        run: curl -s -w ' %{http_code}\n' -X POST $DELIVERY/api/orders
+      - name: Wallet
+        run: |
+          key=$(cat /proc/sys/kernel/random/uuid)
+          for i in 1 2 3; do curl -s -o /dev/null -w "same key, try $i: %{http_code}\n" -H 'Content-Type: application/json' -d '{"fromId":1,"toId":2,"amount":60}' $WALLET/api/transfers/$key; done
+          curl -s $WALLET/api/check; echo
+      - name: Tickets
+        run: |
+          dotnet run --project capstones/tickets/load -c Release -- 5000 $TICKETS
+          sleep 15; curl -s $TICKETS/api/sales; curl -s $TICKETS/api/orders; echo
       - name: Logs
-        run: aws logs tail /docker-shop/api --since 3h --format short | tail -25
-      - name: Alarm
-        run: aws cloudwatch describe-alarms --alarm-names docker-shop-server-errors --query 'MetricAlarms[0].[AlarmName,StateValue]' --output text
-      - name: Everything with our label
         run: |
-          aws resourcegroupstaggingapi get-resources --tag-filters Key=Project,Values=docker-shop --query 'ResourceTagMappingList[].ResourceARN' --output text | tr '\t' '\n' | cut -d: -f3,6- | sort
+          aws logs tail /docker-shop/capstones --since 10m --format short | grep -vE "redis|postgres" \
+            | grep -E "Reminder|is done|Big transfer|warn|fail|rror" | cut -c1-200 | tail -40

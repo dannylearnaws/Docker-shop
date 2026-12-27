@@ -3,6 +3,9 @@ name: AWS
 on:
   workflow_dispatch:
     inputs:
+      account:
+        description: The number of your AWS account
+        required: true
       action:
         type: choice
         options: [plan, deploy, destroy]
@@ -43,11 +46,11 @@ jobs:
       # No stored keys: GitHub shows AWS who it is, and gets a pass for one hour.
       - uses: aws-actions/configure-aws-credentials@v6
         with:
-          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT }}:role/docker-shop-github
+          role-to-assume: arn:aws:iam::${{ inputs.account }}:role/docker-shop-github
           aws-region: ${{ env.AWS_REGION }}
 
       - run: dotnet publish report -c Release -o report/out
-      - run: terraform init -backend-config="bucket=docker-shop-state-${{ vars.AWS_ACCOUNT }}"
+      - run: terraform init -backend-config="bucket=docker-shop-state-${{ inputs.account }}"
         working-directory: infra
 
       - name: Plan
@@ -59,7 +62,7 @@ jobs:
         if: inputs.action == 'deploy' && inputs.tag == ''
         run: |
           terraform -chdir=infra apply -auto-approve -target=aws_ecr_repository.api
-          registry=${{ vars.AWS_ACCOUNT }}.dkr.ecr.$AWS_REGION.amazonaws.com
+          registry=${{ inputs.account }}.dkr.ecr.$AWS_REGION.amazonaws.com
           aws ecr get-login-password | docker login --username AWS --password-stdin $registry
           docker build -t $registry/docker-shop-api:$TF_VAR_tag ./api
           docker push $registry/docker-shop-api:$TF_VAR_tag

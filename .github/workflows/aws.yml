@@ -35,6 +35,8 @@ jobs:
     environment: aws
     timeout-minutes: 45
     steps:
+      - name: Keep the account number out of the logs
+        run: echo "::add-mask::$(jq -r .inputs.account "$GITHUB_EVENT_PATH")"
       - uses: actions/checkout@v7
       - uses: hashicorp/setup-terraform@v4
         with:

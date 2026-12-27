@@ -54,7 +54,11 @@ locals {
     image            = "${aws_ecr_repository.api.repository_url}:${var.tag}"
     logConfiguration = local.logs
     secrets          = [{ name = "ConnectionStrings__Shop", valueFrom = aws_secretsmanager_secret.connection.arn }]
-    environment      = [{ name = "ConnectionStrings__Redis", value = "localhost:6379" }]
+    environment = [
+      { name = "ConnectionStrings__Redis", value = "localhost:6379" },
+      # The health check asks the database all the time. Don't write that into the logs.
+      { name = "Logging__LogLevel__Microsoft.EntityFrameworkCore", value = "Warning" }
+    ]
   }
 }
 

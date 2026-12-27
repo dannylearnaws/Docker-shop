@@ -3,7 +3,7 @@
 # without any stored keys. Usage: bash bootstrap.sh <github-owner>/<repository>
 set -euo pipefail
 repo=$1
-region=eu-central-1
+region=eu-north-1
 account=$(aws sts get-caller-identity --query Account --output text)
 bucket=docker-shop-state-$account
 

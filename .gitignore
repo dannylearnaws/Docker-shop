@@ -2,3 +2,9 @@
 node_modules
 bin
 obj
+infra/.terraform
+infra/report.zip
+*.tfstate*
+report/out
+report/bin
+report/obj

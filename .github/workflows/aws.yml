@@ -8,7 +8,7 @@ on:
         required: true
       action:
         type: choice
-        options: [plan, deploy, destroy]
+        options: [plan, deploy, plan-destroy, destroy]
         default: plan
       copies:
         description: How many copies of the API
@@ -58,6 +58,11 @@ jobs:
       - name: Plan
         if: inputs.action == 'plan'
         run: terraform plan
+        working-directory: infra
+
+      - name: Show what would be deleted
+        if: inputs.action == 'plan-destroy'
+        run: terraform plan -destroy
         working-directory: infra
 
       - name: Build and push the image

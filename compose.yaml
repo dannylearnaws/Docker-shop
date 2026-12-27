@@ -1,0 +1,44 @@
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: shop
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Put DB_PASSWORD in the .env file}
+    volumes:
+      - data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d shop"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:8-alpine
+
+  migrate:
+    build: ./api
+    command: ["--migrate"]
+    environment: &api-settings
+      ConnectionStrings__Shop: Host=db;Database=shop;Username=postgres;Password=${DB_PASSWORD}
+      ConnectionStrings__Redis: redis:6379
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build: ./api
+    environment: *api-settings
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+
+  web:
+    build: ./web
+    ports:
+      - "8080:8080"
+    depends_on:
+      - api
+
+volumes:
+  data:

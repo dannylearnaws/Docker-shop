@@ -1,0 +1,39 @@
+name: Look around
+
+on:
+  workflow_dispatch:
+    inputs:
+      account:
+        description: The number of your AWS account
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    environment: aws
+    steps:
+      - name: Keep the account number out of the logs
+        run: echo "::add-mask::$(jq -r .inputs.account "$GITHUB_EVENT_PATH")"
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::${{ inputs.account }}:role/docker-shop-github
+          aws-region: eu-north-1
+      - name: Service
+        run: aws ecs describe-services --cluster docker-shop --services api --query 'services[0].{wanted:desiredCount,running:runningCount,events:events[0:6].message}' --output yaml
+      - name: Report
+        run: |
+          for i in 1 2; do
+            aws lambda invoke --function-name docker-shop-report --log-type Tail --query LogResult --output text answer.json | base64 -d | grep -E "Good|REPORT"
+            cat answer.json; echo
+          done
+      - name: Logs
+        run: aws logs tail /docker-shop/api --since 3h --format short | tail -25
+      - name: Alarm
+        run: aws cloudwatch describe-alarms --alarm-names docker-shop-server-errors --query 'MetricAlarms[0].[AlarmName,StateValue]' --output text
+      - name: Everything with our label
+        run: |
+          aws resourcegroupstaggingapi get-resources --tag-filters Key=Project,Values=docker-shop --query 'ResourceTagMappingList[].ResourceARN' --output text | tr '\t' '\n' | cut -d: -f3,6- | sort

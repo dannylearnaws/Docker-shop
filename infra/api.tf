@@ -22,8 +22,9 @@ data "aws_iam_policy_document" "ecs" {
 }
 
 resource "aws_iam_role" "start" {
-  name               = "docker-shop-start"
-  assume_role_policy = data.aws_iam_policy_document.ecs.json
+  name                 = "docker-shop-start"
+  assume_role_policy   = data.aws_iam_policy_document.ecs.json
+  permissions_boundary = local.boundary
 }
 
 resource "aws_iam_role_policy_attachment" "start" {

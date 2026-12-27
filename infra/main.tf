@@ -30,6 +30,10 @@ variable "copies" {
 
 data "aws_availability_zones" "all" { state = "available" }
 data "aws_region" "here" {}
+data "aws_caller_identity" "me" {}
+
+# No role of the shop can ever do more than this policy allows.
+locals { boundary = "arn:aws:iam::${data.aws_caller_identity.me.account_id}:policy/docker-shop-boundary" }
 
 output "website" { value = "https://${aws_cloudfront_distribution.shop.domain_name}" }
 output "bucket" { value = aws_s3_bucket.web.bucket }

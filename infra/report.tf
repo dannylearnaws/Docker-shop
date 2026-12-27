@@ -16,8 +16,9 @@ data "aws_iam_policy_document" "lambda" {
 }
 
 resource "aws_iam_role" "report" {
-  name               = "docker-shop-report"
-  assume_role_policy = data.aws_iam_policy_document.lambda.json
+  name                 = "docker-shop-report"
+  assume_role_policy   = data.aws_iam_policy_document.lambda.json
+  permissions_boundary = local.boundary
 }
 
 resource "aws_iam_role_policy_attachment" "report" {

@@ -2,7 +2,7 @@ name: Infra check
 
 on:
   push:
-    paths: ["infra/**", "report/**", ".github/workflows/infra-check.yml"]
+    paths: ["infra/**", "capstones/infra/**", "report/**", ".github/workflows/infra-check.yml"]
 
 permissions:
   contents: read
@@ -17,3 +17,5 @@ jobs:
         working-directory: infra
       - run: terraform init -backend=false && terraform validate
         working-directory: infra
+      - run: terraform fmt -check && terraform init -backend=false && terraform validate
+        working-directory: capstones/infra

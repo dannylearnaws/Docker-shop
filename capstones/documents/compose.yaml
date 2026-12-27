@@ -1,0 +1,53 @@
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: docs
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Put DB_PASSWORD in the .env file}
+    volumes: ["data:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d docs"]
+      interval: 3s
+      retries: 20
+
+  aws:
+    image: localstack/localstack:4.0
+    ports: ["4566:4566"]
+    environment:
+      SERVICES: s3,sns,sqs
+    volumes: ["./aws-setup.sh:/etc/localstack/init/ready.d/setup.sh"]
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/ready"]
+      interval: 3s
+      retries: 40
+
+  migrate:
+    build: ./api
+    command: ["--migrate"]
+    environment: &api
+      ConnectionStrings__Docs: Host=db;Database=docs;Username=postgres;Password=${DB_PASSWORD}
+      AWS__ServiceURL: http://aws:4566
+      AWS__ForcePathStyle: "true"
+      AWS__AuthenticationRegion: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      Bucket: documents
+      Topic: arn:aws:sns:us-east-1:000000000000:documents
+      Queue: http://aws:4566/000000000000/documents
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    build: ./api
+    environment: *api
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      aws: { condition: service_healthy }
+
+  web:
+    build: ./web
+    ports: ["8080:8080"]
+    depends_on: [api]
+
+volumes:
+  data:

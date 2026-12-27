@@ -1,0 +1,50 @@
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: clinic
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Put DB_PASSWORD in the .env file}
+    volumes: ["data:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d clinic"]
+      interval: 3s
+      retries: 20
+
+  aws:
+    image: localstack/localstack:4.0
+    environment:
+      SERVICES: sqs
+    volumes: ["./queue.sh:/etc/localstack/init/ready.d/queue.sh"]
+    healthcheck:
+      test: ["CMD-SHELL", "awslocal sqs get-queue-url --queue-name reminders"]
+      interval: 3s
+      retries: 30
+
+  migrate:
+    build: ./api
+    command: ["--migrate"]
+    environment: &api
+      ConnectionStrings__Clinic: Host=db;Database=clinic;Username=postgres;Password=${DB_PASSWORD}
+      AWS__ServiceURL: http://aws:4566
+      AWS__AuthenticationRegion: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      Queue: http://aws:4566/000000000000/reminders
+      ReminderSeconds: 10
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    build: ./api
+    environment: *api
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      aws: { condition: service_healthy }
+
+  web:
+    build: ./web
+    ports: ["8080:8080"]
+    depends_on: [api]
+
+volumes:
+  data:

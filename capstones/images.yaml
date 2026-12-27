@@ -1,0 +1,13 @@
+# docker compose -f capstones/images.yaml build / push
+services:
+  clinic-api: { build: ./clinic/api, image: "${REPO}:clinic-api-${TAG}" }
+  clinic-web: { build: ./clinic/web, image: "${REPO}:clinic-web-${TAG}" }
+  documents-api: { build: ./documents/api, image: "${REPO}:documents-api-${TAG}" }
+  documents-web: { build: ./documents/web, image: "${REPO}:documents-web-${TAG}" }
+  delivery-api: { build: ./delivery/api, image: "${REPO}:delivery-api-${TAG}" }
+  delivery-web: { build: ./delivery/web, image: "${REPO}:delivery-web-${TAG}" }
+  wallet-api: { build: ./wallet/api, image: "${REPO}:wallet-api-${TAG}" }
+  wallet-web: { build: ./wallet/web, image: "${REPO}:wallet-web-${TAG}" }
+  tickets-sales: { build: { context: ./tickets/services, args: { SERVICE: Sales } }, image: "${REPO}:tickets-sales-${TAG}" }
+  tickets-orders: { build: { context: ./tickets/services, args: { SERVICE: Orders } }, image: "${REPO}:tickets-orders-${TAG}" }
+  tickets-web: { build: ./tickets/web, image: "${REPO}:tickets-web-${TAG}" }

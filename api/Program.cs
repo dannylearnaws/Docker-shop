@@ -26,6 +26,9 @@ app.MapGet("/api/products", async (ShopDb db, HybridCache cache, CancellationTok
 
 app.MapPost("/api/products", async (Product product, ShopDb db, HybridCache cache) =>
 {
+    if (PriceRules.Check(product.Name, product.Price) is { } problem)
+        return Results.Problem(problem, statusCode: StatusCodes.Status400BadRequest);
+
     db.Products.Add(product);
     await db.SaveChangesAsync();
     await cache.RemoveAsync("products");
